@@ -1,0 +1,32 @@
+server {
+    listen       ${PORT};
+    listen       [::]:${PORT};
+    server_name  _;
+
+    root /usr/share/nginx/html;
+    index index.html;
+
+    # Ensure ES module (.mjs/.js) and WASM MIME types are served correctly
+    include /etc/nginx/mime.types;
+    types {
+        application/javascript mjs;
+        application/wasm wasm;
+    }
+
+    gzip on;
+    gzip_vary on;
+    gzip_types text/plain text/css application/javascript application/json image/svg+xml;
+
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Permissions-Policy "camera=(self)" always;
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+
+    location /healthz {
+        access_log off;
+        return 200 "ok\n";
+    }
+}

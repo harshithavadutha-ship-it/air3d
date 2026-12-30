@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#02060d" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>AETHER 3D | Harshith</title>
+  <meta name="description" content="Futuristic dark-mode Minority Report 3D hand-tracking web app powered by Three.js and MediaPipe Hands." />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="./styles.css" />
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- 1.5-Second Terminal Boot Screen -->
+  <div id="boot-screen" class="boot-screen" role="status" aria-live="polite">
+    <div class="boot-inner glass-panel">
+      <span class="corner tl"></span><span class="corner tr"></span>
+      <span class="corner bl"></span><span class="corner br"></span>
+      <div class="boot-log mono">
+        <div class="boot-line l1">&gt; BOOTING NEURAL HOLO-KERNEL <span class="boot-ok">[OK]</span></div>
+        <div class="boot-line l2">&gt; SYNCING THREE.JS &amp; MEDIAPIPE HANDS <span class="boot-ok">[OK]</span></div>
+        <div class="boot-line l3">&gt; CALIBRATING SPATIAL OPTICS <span class="boot-ok">[READY]</span></div>
+      </div>
+      <div class="boot-headline mono">AETHER OS // ENGINEERED BY <span>AVADUTHA HARSHITH</span><span class="boot-cursor">_</span></div>
+      <div class="boot-bar"><div class="boot-bar-fill"></div></div>
+    </div>
+  </div>
+
+  <!-- Screen flash overlay for secret Peace Sign burst -->
+  <div id="screen-flash" class="screen-flash" aria-hidden="true"></div>
+
+  <!-- Fullscreen WebGL 3D Hologram Canvas -->
+  <div id="scene-container" aria-label="Interactive 3D hologram viewport"></div>
+
+  <!-- Subtle atmospheric HUD layers -->
+  <div class="hud-vignette" aria-hidden="true"></div>
+  <div class="hud-scanlines" aria-hidden="true"></div>
+
+  <!-- Live gesture reticle cursor (mirrors index finger in draw mode / pinch anchor) -->
+  <div id="hand-cursor" class="hand-cursor hidden" aria-hidden="true">
+    <span class="cursor-ring"></span>
+    <span class="cursor-dot"></span>
+    <span id="cursor-label" class="cursor-label"></span>
+  </div>
+
+  <!-- Top Bar -->
+  <header class="hud-top">
+    <div class="brand-cluster glass-panel">
+      <span class="corner tl"></span><span class="corner br"></span>
+      <div class="brand-row">
+        <span class="brand-pulse" id="status-dot"></span>
+        <span class="brand-title">AETHER</span>
+        <span class="brand-sep">//</span>
+        <span class="brand-sub">HOLO-UI</span>
+      </div>
+      <div class="telemetry-row">
+        <span id="status-text" class="mono">STANDBY</span>
+        <span class="telemetry-divider">•</span>
+        <span id="gesture-badge" class="mono accent">NEUTRAL</span>
+        <span class="telemetry-divider hide-xs">•</span>
+        <span id="fps-readout" class="mono hide-xs">-- FPS</span>
+      </div>
+    </div>
+
+    <!-- Right Quick Actions -->
+    <div class="action-cluster">
+      <button id="btn-draw-mode" class="hud-btn glass-panel" type="button" title="Toggle pointer draw mode (D)" aria-pressed="false">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 19l7-7 3 3-7 7-3-3z"/>
+          <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/>
+          <path d="M2 2l7.586 7.586"/>
+        </svg>
+        <span class="btn-label">Draw</span>
+      </button>
+
+      <button id="btn-clear-trails" class="hud-btn glass-panel" type="button" title="Clear neon trails (C)">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 6h18"/>
+          <path d="M8 6V4h8v2"/>
+          <path d="M19 6l-1 14H6L5 6"/>
+        </svg>
+        <span class="btn-label">Clear</span>
+      </button>
+
+      <button id="btn-reset" class="hud-btn glass-panel" type="button" title="Reset view (R)">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
+          <path d="M3 3v5h5"/>
+        </svg>
+        <span class="btn-label hide-sm">Reset</span>
+      </button>
+
+      <button id="btn-bloom" class="hud-btn glass-panel active" type="button" title="Toggle bloom glow quality" aria-pressed="true">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="4"/>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+        </svg>
+        <span class="btn-label hide-sm">Glow</span>
+      </button>
+
+      <button id="btn-telemetry" class="hud-btn glass-panel" type="button" title="Toggle Dev Telemetry (T)" aria-expanded="false" aria-controls="telemetry-panel">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+        </svg>
+        <span class="btn-label hide-sm">Dev Telemetry</span>
+      </button>
+
+      <button id="btn-help" class="hud-btn glass-panel show-mobile-only" type="button" title="Show gestures" aria-expanded="false">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9"/>
+          <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/>
+          <circle cx="12" cy="17" r="0.5" fill="currentColor"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Collapsible Dev Telemetry Drawer -->
+  <aside id="telemetry-panel" class="telemetry-panel glass-panel hidden" aria-label="Developer telemetry panel">
+    <span class="corner tl"></span><span class="corner br"></span>
+    <div class="tp-header mono">
+      <span>DEV TELEMETRY</span>
+      <span id="tp-fps" class="tp-accent">-- FPS</span>
+    </div>
+    <div class="tp-grid mono">
+      <div class="tp-cell">
+        <span class="tp-lbl">HAND X</span>
+        <span id="tp-x" class="tp-val">--</span>
+      </div>
+      <div class="tp-cell">
+        <span class="tp-lbl">HAND Y</span>
+        <span id="tp-y" class="tp-val">--</span>
+      </div>
+      <div class="tp-cell">
+        <span class="tp-lbl">HAND Z</span>
+        <span id="tp-z" class="tp-val">--</span>
+      </div>
+    </div>
+    <div class="tp-meta mono">
+      <span>FRAME <b id="tp-ms">-- ms</b></span>
+      <span>SPREAD <b id="tp-open">0%</b></span>
+    </div>
+    <div class="tp-section">
+      <div class="tp-lbl mono">LIVE NEON COLOR</div>
+      <div class="tp-color-row">
+        <input id="neon-color-picker" class="tp-color-input" type="color" value="#00e5ff" aria-label="Pick live neon accent color" />
+        <div class="tp-swatches">
+          <button type="button" class="tp-swatch active" data-color="#00e5ff" style="--sw:#00e5ff" title="Cyber Cyan"></button>
+          <button type="button" class="tp-swatch" data-color="#ff2e93" style="--sw:#ff2e93" title="Plasma Pink"></button>
+          <button type="button" class="tp-swatch" data-color="#a855f7" style="--sw:#a855f7" title="Neon Violet"></button>
+          <button type="button" class="tp-swatch" data-color="#00ffa6" style="--sw:#00ffa6" title="Holo Mint"></button>
+          <button type="button" class="tp-swatch" data-color="#ffb020" style="--sw:#ffb020" title="Solar Amber"></button>
+        </div>
+      </div>
+    </div>
+    <button id="btn-test-peace" class="tp-burst-btn mono" type="button" title="Trigger secret Peace Sign burst (V)">
+      ✌️ Trigger Lab Burst
+    </button>
+  </aside>
+
+  <!-- Central Launch Overlay (dismissed on Start Hand Tracking or Explore with Mouse/Touch) -->
+  <section id="launch-overlay" class="launch-overlay">
+    <div class="launch-card glass-panel">
+      <span class="corner tl"></span><span class="corner tr"></span>
+      <span class="corner bl"></span><span class="corner br"></span>
+
+      <div class="launch-eyebrow mono">NEURAL GESTURE INTERFACE // V2.4</div>
+      <h1 class="launch-title">HOLOGRAPHIC<br/><span>HAND CONTROL</span></h1>
+      <p class="launch-desc">
+        Manipulate futuristic 3D holograms in mid-air using your webcam or front camera.
+        Processed 100% locally in your browser — no video ever leaves your device.
+      </p>
+
+      <div class="launch-gestures">
+        <div class="lg-item">
+          <span class="lg-icon">👌</span>
+          <span class="lg-name">Pinch + Move</span>
+          <span class="lg-act">Rotate 3D Object</span>
+        </div>
+        <div class="lg-item">
+          <span class="lg-icon">🖐</span>
+          <span class="lg-name">Open Palm</span>
+          <span class="lg-act">Zoom &amp; Expand</span>
+        </div>
+        <div class="lg-item">
+          <span class="lg-icon">☝️</span>
+          <span class="lg-name">Index Point</span>
+          <span class="lg-act">Draw Neon Trails</span>
+        </div>
+      </div>
+
+      <div class="launch-actions">
+        <button id="btn-enable-camera" class="primary-cta" type="button">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M23 7l-7 5 7 5V7z"/>
+            <rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>
+          </svg>
+          <span>Enable Hand Tracking</span>
+        </button>
+        <button id="btn-mouse-mode" class="secondary-cta" type="button">
+          Use Mouse / Touch
+        </button>
+      </div>
+      <p id="launch-error" class="launch-error mono hidden"></p>
+    </div>
+  </section>
+
+  <!-- Gesture Legend (bottom-left on desktop, toggleable sheet on mobile) -->
+  <aside id="gesture-legend" class="gesture-legend glass-panel" aria-label="Gesture controls legend">
+    <span class="corner tl"></span><span class="corner br"></span>
+    <div class="legend-title mono">GESTURES</div>
+    <div class="legend-item" data-gesture="PINCH">
+      <span class="legend-indicator"></span>
+      <span class="legend-key">Pinch &amp; Move</span>
+      <span class="legend-val">Rotate</span>
+    </div>
+    <div class="legend-item" data-gesture="OPEN_PALM">
+      <span class="legend-indicator"></span>
+      <span class="legend-key">Open Palm</span>
+      <span class="legend-val">Zoom / Expand</span>
+    </div>
+    <div class="legend-item" data-gesture="POINT">
+      <span class="legend-indicator"></span>
+      <span class="legend-key">Index Point</span>
+      <span class="legend-val">Neon Trail</span>
+    </div>
+  </aside>
+
+  <!-- Center Model Switcher -->
+  <nav class="model-switcher glass-panel" aria-label="3D hologram model switcher">
+    <button class="switch-btn active" type="button" data-model="planet">
+      <span class="switch-idx mono">01</span>
+      <span class="switch-name">Planet</span>
+    </button>
+    <button class="switch-btn" type="button" data-model="cybercar">
+      <span class="switch-idx mono">02</span>
+      <span class="switch-name">Cyber-Car</span>
+    </button>
+    <button class="switch-btn" type="button" data-model="particles">
+      <span class="switch-idx mono">03</span>
+      <span class="switch-name">Particle Sphere</span>
+    </button>
+    <span class="switch-indicator" id="switch-indicator" aria-hidden="true"></span>
+  </nav>
+
+  <!-- Corner Translucent Camera Preview with Glowing Hand-Skeleton Overlay -->
+  <aside id="camera-pip" class="camera-pip glass-panel" aria-label="Camera tracking preview">
+    <span class="corner tl"></span><span class="corner tr"></span>
+    <span class="corner bl"></span><span class="corner br"></span>
+
+    <div class="pip-header">
+      <span class="pip-tag mono"><span class="pip-live-dot" id="pip-dot"></span>OPTIC</span>
+      <div class="pip-controls">
+        <button id="btn-flip-cam" class="pip-icon-btn" type="button" title="Switch front / rear camera">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 7h-9M14 17H5"/>
+            <polyline points="17 4 20 7 17 10"/>
+            <polyline points="8 14 5 17 8 20"/>
+          </svg>
+        </button>
+        <button id="btn-toggle-cam" class="pip-icon-btn" type="button" title="Start / stop camera">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M23 7l-7 5 7 5V7z"/>
+            <rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>
+          </svg>
+        </button>
+        <button id="btn-min-pip" class="pip-icon-btn" type="button" title="Minimize / expand preview">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="pip-stage">
+      <video id="webcam" autoplay playsinline muted></video>
+      <canvas id="skeleton-canvas"></canvas>
+      <div id="pip-placeholder" class="pip-placeholder">
+        <span class="mono">CAM IDLE</span>
+        <button id="btn-pip-start" class="pip-start-btn mono" type="button">ENABLE</button>
+      </div>
+      <div id="pip-spinner" class="pip-spinner hidden" aria-hidden="true">
+        <span class="spinner-ring"></span>
+        <span class="mono">LOADING AI</span>
+      </div>
+      <div class="pip-expand-meter" id="pip-meter" aria-hidden="true">
+        <div class="pip-meter-fill" id="pip-meter-fill"></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Subtle creator badge (click to customize name inline) -->
+  <footer class="creator-badge">
+    <button id="creator-btn" class="creator-link mono" type="button" title="Click to customize creator name">
+      Built by <span id="creator-name">Avadutha Harshith</span>
+    </button>
+  </footer>
+
+  <!-- Toast notification -->
+  <div id="toast" class="toast mono hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>
